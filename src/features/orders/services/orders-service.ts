@@ -57,7 +57,7 @@ export type CreateAdminOrderInput = {
 
 export type FoodItemForOrder = Tables<'food_items'> & {
   categories: Pick<Tables<'categories'>, 'id' | 'name'> | null
-  item_customizations: Tables<'item_customizations'>[]
+  item_customizations?: Tables<'item_customizations'>[]
   food_item_variants: Tables<'food_item_variants'>[]
   thali_option_groups: (Tables<'thali_option_groups'> & {
     thali_option_items: Tables<'thali_option_items'>[]
@@ -130,7 +130,7 @@ export async function fetchActiveDeliverySlots(): Promise<Tables<'delivery_slots
 export async function fetchFoodItemsForOrder(): Promise<FoodItemForOrder[]> {
   const { data, error } = await supabase
     .from('food_items')
-    .select('*, categories(id, name), item_customizations(*), food_item_variants(*), thali_option_groups(*, thali_option_items(*))')
+    .select('*, categories(id, name), food_item_variants(*), thali_option_groups(*, thali_option_items(*))')
     .eq('is_available', true)
     .order('name', { ascending: true })
   if (error) throw error
@@ -150,6 +150,8 @@ export type ResolvedAdminOptionGroup = {
   id: string
   name: string
   is_required: boolean
+  min_select: number
+  max_select: number
   options: ResolvedAdminOptionItem[]
 }
 
@@ -161,6 +163,7 @@ export type ResolvedAdminOptionGroup = {
 export async function fetchThaliOptionGroupsForAdminOrder(
   foodItemId: string,
   deliveryDate: string,
+  selectedMealType?: string,
 ): Promise<ResolvedAdminOptionGroup[]> {
   // 1. Fetch the structural option groups (with their manually-set static items)
   const { data: groups, error: groupErr } = await supabase
@@ -173,20 +176,22 @@ export async function fetchThaliOptionGroupsForAdminOrder(
   if (groupErr || !groups || groups.length === 0) return []
 
   // 2. Resolve the active meal type for the delivery date
-  const { data: publishedMenus } = await supabase
-    .from('daily_menus')
-    .select('meal_type, cutoff_time')
-    .eq('menu_date', deliveryDate)
-    .eq('is_published', true)
+  let mealType = selectedMealType || 'lunch'
+  if (!selectedMealType) {
+    const { data: publishedMenus } = await supabase
+      .from('daily_menus')
+      .select('meal_type, cutoff_time')
+      .eq('menu_date', deliveryDate)
+      .eq('is_published', true)
 
-  let mealType = 'lunch'
-  if (publishedMenus && publishedMenus.length > 0) {
-    const nowStr = new Date().toTimeString().substring(0, 5)
-    const openMenu = publishedMenus.find((m) => {
-      const cutoff = m.cutoff_time || (m.meal_type === 'lunch' ? '10:00:00' : '18:00:00')
-      return nowStr < cutoff.substring(0, 5)
-    })
-    mealType = openMenu ? openMenu.meal_type : publishedMenus[0].meal_type
+    if (publishedMenus && publishedMenus.length > 0) {
+      const nowStr = new Date().toTimeString().substring(0, 5)
+      const openMenu = publishedMenus.find((m) => {
+        const cutoff = m.cutoff_time || (m.meal_type === 'lunch' ? '10:00:00' : '18:00:00')
+        return nowStr < cutoff.substring(0, 5)
+      })
+      mealType = openMenu ? openMenu.meal_type : publishedMenus[0].meal_type
+    }
   }
 
   // 3. Fetch daily menu items for the target date/meal (same logic as web's thali-customizer-service)
@@ -265,6 +270,8 @@ export async function fetchThaliOptionGroupsForAdminOrder(
       id: grp.id,
       name: grp.name,
       is_required: grp.is_required ?? false,
+      min_select: grp.min_select ?? (grp.is_required ? 1 : 0),
+      max_select: grp.max_select ?? 1,
       options: allOptions,
     })
   }

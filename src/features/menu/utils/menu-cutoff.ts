@@ -81,3 +81,19 @@ export function checkMenuEditLock(
     cutoffDisplay,
   }
 }
+
+/**
+ * Returns the default meal type ('lunch' or 'dinner') for a given delivery date.
+ * For today's date, switches to 'dinner' once the lunch cutoff time has passed.
+ * For future dates, defaults to 'lunch'.
+ */
+export function getDefaultMealTypeForDate(
+  dateStr: string,
+  configuredLunchCutoff?: string | null,
+): MealType {
+  const todayStr = dayjs().format('YYYY-MM-DD')
+  if (dateStr !== todayStr) return 'lunch'
+
+  const status = checkMenuEditLock(dateStr, 'lunch', null, configuredLunchCutoff)
+  return status.isCustomerCutoffPassed ? 'dinner' : 'lunch'
+}
