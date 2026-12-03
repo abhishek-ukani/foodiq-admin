@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import {
   Calendar,
@@ -41,6 +41,9 @@ import { useCustomerAddresses, useCustomers } from '@/features/customers/hooks/u
 import { useCreateAdminOrder, useFoodItemsForOrder } from '@/features/orders/hooks/use-orders'
 import type { FoodItemForOrder, ResolvedAdminOptionGroup } from '@/features/orders/services/orders-service'
 import { fetchThaliOptionGroupsForAdminOrder } from '@/features/orders/services/orders-service'
+import { useConfigValue } from '@/features/settings/hooks/use-settings'
+import type { OrderSettingsInput } from '@/features/settings/schemas/settings-schemas'
+import { getDefaultMealTypeForDate } from '@/features/menu/utils/menu-cutoff'
 import { supabase } from '@/lib/supabase'
 import { CURRENCY_SYMBOL } from '@/constants'
 import type { OrderStatus, Tables } from '@/types/database.types'
@@ -107,9 +110,28 @@ export function CreateOrderDialog({
   const [newCustEmail, setNewCustEmail] = useState('')
   const [isCreatingCust, setIsCreatingCust] = useState(false)
 
+  const orderSettings = useConfigValue<OrderSettingsInput>('order_settings')
+  const lunchCutoffTime = orderSettings?.default_lunch_cutoff_time
+
   // Delivery & Meal Type fields
   const [deliveryDate, setDeliveryDate] = useState(dayjs().format('YYYY-MM-DD'))
-  const [mealType, setMealType] = useState<string>('lunch')
+  const [mealType, setMealType] = useState<string>(() =>
+    getDefaultMealTypeForDate(dayjs().format('YYYY-MM-DD'), lunchCutoffTime),
+  )
+  const hasManualMealTypeRef = useRef(false)
+
+  // Reset manual override when dialog opens and auto-select meal type for today's time / cutoff
+  useEffect(() => {
+    if (!open) return
+    hasManualMealTypeRef.current = false
+    setMealType(getDefaultMealTypeForDate(deliveryDate, lunchCutoffTime))
+  }, [open])
+
+  // Sync default meal type when orderSettings loads (unless user already picked a meal type)
+  useEffect(() => {
+    if (!open || hasManualMealTypeRef.current) return
+    setMealType(getDefaultMealTypeForDate(deliveryDate, lunchCutoffTime))
+  }, [open, deliveryDate, lunchCutoffTime])
 
   // Item Search & Filter
   const [itemSearch, setItemSearch] = useState('')
@@ -129,7 +151,7 @@ export function CreateOrderDialog({
   const [customizingItem, setCustomizingItem] = useState<FoodItemForOrder | null>(null)
   const [resolvedThaliGroups, setResolvedThaliGroups] = useState<ResolvedAdminOptionGroup[]>([])
   const [isLoadingThaliGroups, setIsLoadingThaliGroups] = useState(false)
-  const [tempOptions, setTempOptions] = useState<Record<string, { label: string; price_delta: number }>>({})
+  const [tempOptions, setTempOptions] = useState<Record<string, { label: string; price_delta: number }[]>>({})
   const [tempAddons, setTempAddons] = useState<Record<string, boolean>>({})
   const [tempNotes, setTempNotes] = useState('')
 
@@ -165,29 +187,32 @@ export function CreateOrderDialog({
     }
     setIsCreatingCust(true)
     try {
-      // Insert profile into database
-      const { data, error } = await supabase
-        .from('profiles')
-        .insert({
-          id: crypto.randomUUID(),
+      const { data, error } = await supabase.functions.invoke('admin-create-customer', {
+        body: {
           full_name: newCustName.trim(),
           phone: newCustPhone.trim(),
           email: newCustEmail.trim() || null,
-          role: 'customer',
-          is_active: true,
-          is_subscription_eligible: true,
-          total_orders: 0,
-          total_spent: 0,
-          marketing_opt_in: true,
-        })
-        .select()
-        .single()
+        },
+      })
 
-      if (error) throw error
+      if (error) {
+        let errMsg = error.message
+        try {
+          const ctx = await (error as any).context?.json?.()
+          if (ctx?.error) errMsg = ctx.error
+        } catch {
+          // ignore JSON parse errors
+        }
+        throw new Error(errMsg)
+      }
 
-      toast.success(`Registered new customer: ${data.full_name}`)
+      if (data?.error) throw new Error(data.error)
+      const createdCustomer = data?.customer
+      if (!createdCustomer?.id) throw new Error('Customer was not returned by server')
+
+      toast.success(`Registered new customer: ${createdCustomer.full_name}`)
       await refetchCustomers()
-      setSelectedCustomerId(data.id)
+      setSelectedCustomerId(createdCustomer.id)
       setIsQuickCustomerOpen(false)
       setNewCustName('')
       setNewCustPhone('')
@@ -237,18 +262,31 @@ export function CreateOrderDialog({
     if (item.kind === 'thali' || (item.thali_option_groups && item.thali_option_groups.length > 0)) {
       setIsLoadingThaliGroups(true)
       try {
-        const dynamicGroups = await fetchThaliOptionGroupsForAdminOrder(item.id, deliveryDate)
+        const dynamicGroups = await fetchThaliOptionGroupsForAdminOrder(item.id, deliveryDate, mealType)
         setResolvedThaliGroups(dynamicGroups)
 
         // Auto-select defaults ONLY for choice groups (Bread, Sabji, etc.), NEVER for add-on groups!
-        const initialOpts: Record<string, { label: string; price_delta: number }> = {}
+        const initialOpts: Record<string, { label: string; price_delta: number }[]> = {}
         dynamicGroups.forEach((grp) => {
           if (isAddOnGroup(grp)) return
-          const defaultOpt =
-            grp.options.find((o) => o.is_default && o.is_available) ||
-            (grp.is_required ? grp.options.find((o) => o.is_available) : undefined)
-          if (defaultOpt) {
-            initialOpts[grp.id] = { label: defaultOpt.label, price_delta: defaultOpt.price_delta }
+          const availableOpts = grp.options.filter((o) => o.is_available)
+          const maxAllowed = Math.max(1, grp.max_select || 1)
+          const minNeeded = grp.is_required ? Math.max(1, grp.min_select || 1) : grp.min_select || 0
+
+          const defaultOpts = availableOpts.filter((o) => o.is_default).slice(0, maxAllowed)
+          const picked = [...defaultOpts]
+
+          if (picked.length < minNeeded) {
+            for (const opt of availableOpts) {
+              if (picked.length >= minNeeded || picked.length >= maxAllowed) break
+              if (!picked.some((p) => p.id === opt.id)) {
+                picked.push(opt)
+              }
+            }
+          }
+
+          if (picked.length > 0) {
+            initialOpts[grp.id] = picked.map((o) => ({ label: o.label, price_delta: o.price_delta }))
           }
         })
         setTempOptions(initialOpts)
@@ -270,8 +308,15 @@ export function CreateOrderDialog({
 
     // Validate required thali option groups (dynamic resolved groups)
     for (const grp of resolvedThaliGroups) {
-      if (!isAddOnGroup(grp) && grp.is_required && !tempOptions[grp.id]) {
-        toast.error(`Please make a selection for '${grp.name}'`)
+      if (isAddOnGroup(grp)) continue
+      const selected = tempOptions[grp.id] || []
+      const minRequired = grp.is_required ? Math.max(1, grp.min_select || 1) : grp.min_select || 0
+      if (selected.length < minRequired) {
+        toast.error(
+          minRequired > 1
+            ? `Please select at least ${minRequired} options for '${grp.name}'`
+            : `Please make a selection for '${grp.name}'`,
+        )
         return
       }
     }
@@ -280,15 +325,15 @@ export function CreateOrderDialog({
     resolvedThaliGroups
       .filter((grp) => !isAddOnGroup(grp))
       .forEach((grp) => {
-        const sel = tempOptions[grp.id]
-        if (sel) {
+        const sels = tempOptions[grp.id] || []
+        sels.forEach((sel) => {
           selectedOptionsList.push({
             group_name: grp.name,
             option_name: sel.label,
             price_delta: sel.price_delta,
           })
           custTotal += sel.price_delta
-        }
+        })
       })
 
     // Process add-ons from resolved thali option groups (Add-Ons)
@@ -686,13 +731,24 @@ export function CreateOrderDialog({
                   <Input
                     type="date"
                     value={deliveryDate}
-                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    onChange={(e) => {
+                      const nextDate = e.target.value
+                      hasManualMealTypeRef.current = false
+                      setDeliveryDate(nextDate)
+                      setMealType(getDefaultMealTypeForDate(nextDate, lunchCutoffTime))
+                    }}
                     className="h-9 text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium">Meal Type *</Label>
-                  <Select value={mealType} onValueChange={setMealType}>
+                  <Select
+                    value={mealType}
+                    onValueChange={(val) => {
+                      hasManualMealTypeRef.current = true
+                      setMealType(val)
+                    }}
+                  >
                     <SelectTrigger className="h-9 text-xs">
                       <SelectValue placeholder="Select meal type" />
                     </SelectTrigger>
@@ -1095,7 +1151,7 @@ export function CreateOrderDialog({
       {/* SUB-DIALOG 2: THALI OPTIONS & ADD-ONS CUSTOMIZER */}
       {customizingItem && (
         <Dialog open={!!customizingItem} onOpenChange={() => setCustomizingItem(null)}>
-          <DialogContent className="sm:max-w-md p-6">
+          <DialogContent className="sm:max-w-lg p-5 sm:p-6">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base font-semibold">
                 <SlidersHorizontal className="size-4 text-primary" />
@@ -1106,7 +1162,7 @@ export function CreateOrderDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4 py-3 max-h-96 overflow-y-auto pr-1">
+            <div className="space-y-3 py-2 max-h-[70vh] overflow-y-auto pr-1">
               {/* Thali Option Groups – dynamically loaded from daily menu */}
               {isLoadingThaliGroups ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3 text-muted-foreground text-xs">
@@ -1120,60 +1176,104 @@ export function CreateOrderDialog({
               ) : (
                 resolvedThaliGroups
                   .filter((g) => !isAddOnGroup(g))
-                  .map((grp) => (
-                    <div key={grp.id} className="space-y-2 border-b pb-3">
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="text-foreground">{grp.name}</span>
-                        {grp.is_required && <Badge variant="secondary" className="text-[10px]">Required</Badge>}
-                      </div>
-                      {grp.options.length === 0 ? (
-                        <p className="text-xs text-muted-foreground italic">
-                          No items available for this group on the selected date.
-                        </p>
-                      ) : (
-                        <div className="space-y-1.5">
-                          {grp.options.map((opt) => {
-                            const isSelected = tempOptions[grp.id]?.label === opt.label
-                            const priceDelta = opt.price_delta
-                            return (
-                              <div
-                                key={opt.id}
-                                className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer text-xs transition-colors ${
-                                  !opt.is_available
-                                    ? 'opacity-50 cursor-not-allowed bg-muted/40'
-                                    : isSelected
-                                    ? 'border-primary bg-primary/10 font-semibold'
-                                    : 'hover:bg-accent/40 bg-card'
-                                }`}
-                                onClick={() => {
-                                  if (!opt.is_available) return
-                                  setTempOptions((prev) => ({
-                                    ...prev,
-                                    [grp.id]: { label: opt.label, price_delta: priceDelta },
-                                  }))
-                                }}
-                              >
-                                <span className="flex items-center gap-2">
-                                  <span className={`size-4 rounded-full border flex items-center justify-center ${
-                                    isSelected ? 'border-primary bg-primary text-white' : 'border-muted-foreground/40'
-                                  }`}>
-                                    {isSelected && <Check className="size-3 stroke-[3]" />}
+                  .map((grp) => {
+                    const isMultiSelect = (grp.max_select || 1) > 1
+                    const currentSelections = tempOptions[grp.id] || []
+                    const selectHint = isMultiSelect
+                      ? grp.min_select === grp.max_select
+                        ? `Select ${grp.max_select}`
+                        : `Up to ${grp.max_select}`
+                      : null
+
+                    return (
+                      <div key={grp.id} className="space-y-1.5 border-b pb-2.5">
+                        <div className="flex items-center justify-between text-xs font-semibold">
+                          <span className="text-foreground flex items-center gap-1.5">
+                            {grp.name}
+                            {selectHint && (
+                              <span className="text-[10px] font-normal text-muted-foreground">
+                                ({selectHint})
+                              </span>
+                            )}
+                          </span>
+                          {grp.is_required && <Badge variant="secondary" className="text-[10px]">Required</Badge>}
+                        </div>
+                        {grp.options.length === 0 ? (
+                          <p className="text-xs text-muted-foreground italic">
+                            No items available for this group on the selected date.
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {grp.options.map((opt) => {
+                              const isSelected = currentSelections.some((s) => s.label === opt.label)
+                              const priceDelta = opt.price_delta
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  disabled={!opt.is_available}
+                                  className={`inline-flex items-center gap-2 min-h-[44px] sm:min-h-9 px-3 py-1.5 rounded-lg border text-xs transition-colors ${
+                                    !opt.is_available
+                                      ? 'opacity-50 cursor-not-allowed bg-muted/40'
+                                      : isSelected
+                                      ? 'border-primary bg-primary/10 font-semibold text-foreground cursor-pointer'
+                                      : 'hover:bg-accent/40 bg-card text-foreground cursor-pointer'
+                                  }`}
+                                  onClick={() => {
+                                    if (!opt.is_available) return
+                                    const entry = { label: opt.label, price_delta: priceDelta }
+                                    if (!isMultiSelect) {
+                                      setTempOptions((prev) => ({
+                                        ...prev,
+                                        [grp.id]: [entry],
+                                      }))
+                                      return
+                                    }
+
+                                    setTempOptions((prev) => {
+                                      const existing = prev[grp.id] || []
+                                      const alreadySelected = existing.some((s) => s.label === opt.label)
+                                      if (alreadySelected) {
+                                        return {
+                                          ...prev,
+                                          [grp.id]: existing.filter((s) => s.label !== opt.label),
+                                        }
+                                      }
+                                      if (existing.length >= grp.max_select) {
+                                        toast.error(`You can select up to ${grp.max_select} options for ${grp.name}`)
+                                        return prev
+                                      }
+                                      return {
+                                        ...prev,
+                                        [grp.id]: [...existing, entry],
+                                      }
+                                    })
+                                  }}
+                                >
+                                  <span
+                                    className={`size-3.5 shrink-0 border flex items-center justify-center ${
+                                      isMultiSelect ? 'rounded' : 'rounded-full'
+                                    } ${
+                                      isSelected ? 'border-primary bg-primary text-white' : 'border-muted-foreground/40'
+                                    }`}
+                                  >
+                                    {isSelected && <Check className="size-2.5 stroke-[3]" />}
                                   </span>
-                                  {opt.label}
+                                  <span>{opt.label}</span>
                                   {!opt.is_available && (
                                     <span className="text-destructive text-[10px] font-normal">(unavailable)</span>
                                   )}
-                                </span>
-                                {priceDelta > 0 && (
-                                  <span className="text-primary font-bold">+{CURRENCY_SYMBOL}{priceDelta}</span>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  ))
+                                  {priceDelta > 0 && (
+                                    <span className="text-primary font-bold">+{CURRENCY_SYMBOL}{priceDelta}</span>
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })
               )}
 
               {/* Item Add-ons / Customizations */}
