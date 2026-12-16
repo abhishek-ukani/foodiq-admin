@@ -72,13 +72,17 @@ export async function saveHolidaySettings(settings: HolidaySettings): Promise<vo
   }
 
   // Synchronize with kitchen_closed_dates and subscription ledgers
+  const { data: existingClosed, error: existingErr } = await supabase
+    .from('kitchen_closed_dates')
+    .select('closed_date')
+
+  if (existingErr) {
+    throw new Error(`Holiday saved, but failed to load closed dates: ${existingErr.message}`)
+  }
+
+  const existingDates = new Set((existingClosed || []).map((r: any) => r.closed_date))
+
   try {
-    const { data: existingClosed } = await supabase
-      .from('kitchen_closed_dates')
-      .select('closed_date')
-
-    const existingDates = new Set((existingClosed || []).map((r: any) => r.closed_date))
-
     // Close any newly scheduled holiday date
     for (const [dateStr, reason] of desiredClosedDatesMap.entries()) {
       if (!existingDates.has(dateStr)) {
@@ -92,7 +96,9 @@ export async function saveHolidaySettings(settings: HolidaySettings): Promise<vo
         await reopenDate(dateStr)
       }
     }
-  } catch (syncErr) {
-    console.error('Failed to sync holidays with subscription ledger:', syncErr)
+  } catch (syncErr: any) {
+    throw new Error(
+      `Holidays saved, but failed to sync subscription ledgers: ${syncErr?.message || 'Unknown error'}`,
+    )
   }
 }

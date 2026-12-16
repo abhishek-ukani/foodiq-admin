@@ -73,12 +73,12 @@ export function PlanEnquiriesTab() {
             Leads and requests from customers asking for custom office lunch plans or bulk group orders.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
           {['all', 'new', 'in_progress', 'resolved', 'closed'].map((s) => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
+              className={`px-3.5 min-h-[44px] rounded-lg text-xs font-medium capitalize whitespace-nowrap transition-colors ${
                 statusFilter === s
                   ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                   : 'bg-muted/70 text-muted-foreground hover:bg-muted'
@@ -165,12 +165,12 @@ export function PlanEnquiriesTab() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 w-full md:w-auto">
                       <Button
                         variant="outline"
                         size="sm"
                         asChild
-                        className="text-xs gap-1.5 text-emerald-700 hover:text-emerald-800"
+                        className="text-xs gap-1.5 text-emerald-700 hover:text-emerald-800 min-h-[44px] flex-1 md:flex-initial"
                       >
                         <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
                           <Phone className="size-3.5" />
@@ -181,7 +181,7 @@ export function PlanEnquiriesTab() {
                         variant="default"
                         size="sm"
                         onClick={() => handleOpenEdit(enquiry)}
-                        className="text-xs"
+                        className="text-xs min-h-[44px] flex-1 md:flex-initial"
                       >
                         Update Status
                       </Button>

@@ -44,29 +44,29 @@ export type TomorrowPrepSummary = {
 }
 
 // ---------------------------------------------------------------------------
-// Plan Variants
+// Plan Variants (stored in `subscription_plans`)
 // ---------------------------------------------------------------------------
 export async function fetchPlanVariants(): Promise<PlanVariantRow[]> {
   const { data, error } = await supabase
-    .from('plan_variants')
+    .from('subscription_plans' as any)
     .select('*')
     .order('display_order', { ascending: true })
 
   if (error) throw error
-  return (data || []) as PlanVariantRow[]
+  return (data || []) as unknown as PlanVariantRow[]
 }
 
 export async function createPlanVariant(
   input: TablesInsert<'plan_variants'>,
 ): Promise<PlanVariantRow> {
   const { data, error } = await supabase
-    .from('plan_variants')
-    .insert(input)
+    .from('subscription_plans' as any)
+    .insert(input as any)
     .select()
     .single()
 
   if (error) throw error
-  return data as PlanVariantRow
+  return data as unknown as PlanVariantRow
 }
 
 export async function updatePlanVariant(
@@ -74,18 +74,18 @@ export async function updatePlanVariant(
   input: TablesUpdate<'plan_variants'>,
 ): Promise<PlanVariantRow> {
   const { data, error } = await supabase
-    .from('plan_variants')
-    .update({ ...input, updated_at: new Date().toISOString() })
+    .from('subscription_plans' as any)
+    .update({ ...input, updated_at: new Date().toISOString() } as any)
     .eq('id', id)
     .select()
     .single()
 
   if (error) throw error
-  return data as PlanVariantRow
+  return data as unknown as PlanVariantRow
 }
 
 export async function deletePlanVariant(id: string): Promise<void> {
-  const { error } = await supabase.from('plan_variants').delete().eq('id', id)
+  const { error } = await supabase.from('subscription_plans' as any).delete().eq('id', id)
   if (error) throw error
 }
 
@@ -108,6 +108,7 @@ export async function fetchSubscriptionSettings(): Promise<SubscriptionSettingsR
 
 export async function updateSubscriptionSettings(
   input: TablesUpdate<'subscription_settings'>,
+  id = '00000000-0000-0000-0000-000000000001',
 ): Promise<SubscriptionSettingsRow> {
   const { data: userRes } = await supabase.auth.getUser()
   const { data, error } = await supabase
@@ -117,7 +118,7 @@ export async function updateSubscriptionSettings(
       updated_by: userRes.user?.id ?? null,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', '00000000-0000-0000-0000-000000000001')
+    .eq('id', id)
     .select()
     .single()
 
@@ -166,9 +167,8 @@ export async function fetchSubscriptions(
     .from('subscriptions')
     .select(`
       *,
-      profiles:user_id(full_name, email, phone),
       addresses:address_id(address_line1, address_line2, city, state, pincode),
-      plan_variants:plan_variant_id(name, slug),
+      subscription_plans:plan_id(name, slug),
       meal_thalis:meal_thali_id(id, name, price)
     `)
     .order('created_at', { ascending: false })
@@ -180,7 +180,34 @@ export async function fetchSubscriptions(
   const { data, error } = await query
   if (error) throw error
 
-  let items = (data || []) as unknown as AdminSubscriptionWithDetails[]
+  const rawItems = (data || []) as any[]
+  const userIds = Array.from(new Set(rawItems.map((r) => r.user_id).filter(Boolean)))
+
+  const profileMap = new Map<string, { full_name: string | null; email: string | null; phone: string | null }>()
+  if (userIds.length > 0) {
+    const { data: profilesData } = await supabase
+      .from('profiles')
+      .select('id, full_name, email, phone')
+      .in('id', userIds)
+
+    for (const p of profilesData || []) {
+      profileMap.set(p.id, {
+        full_name: p.full_name,
+        email: p.email,
+        phone: p.phone,
+      })
+    }
+  }
+
+  let items: AdminSubscriptionWithDetails[] = rawItems.map((row) => ({
+    ...row,
+    plan_variants: row.subscription_plans || row.plan_variants || null,
+    profiles: profileMap.get(row.user_id) || {
+      full_name: row.address_snapshot?.contact_name ?? null,
+      email: null,
+      phone: row.address_snapshot?.contact_phone ?? null,
+    },
+  }))
 
   if (search && search.trim()) {
     const q = search.toLowerCase().trim()
@@ -237,8 +264,8 @@ export async function fetchTomorrowPrepList(
         user_id,
         meal_thali_id,
         thali_snapshot,
+        address_snapshot,
         meal_thalis:meal_thali_id(id, name),
-        profiles:user_id(full_name, phone),
         addresses:address_id(address_line1, city)
       )
     `)
@@ -247,7 +274,35 @@ export async function fetchTomorrowPrepList(
 
   if (error) throw error
 
-  const deliveries = (data || []) as any[]
+  const rawDeliveries = (data || []) as any[]
+  const userIds = Array.from(
+    new Set(rawDeliveries.map((d) => d.subscriptions?.user_id).filter(Boolean)),
+  )
+
+  const profileMap = new Map<string, { full_name: string | null; phone: string | null }>()
+  if (userIds.length > 0) {
+    const { data: profilesData } = await supabase
+      .from('profiles')
+      .select('id, full_name, phone')
+      .in('id', userIds)
+
+    for (const p of profilesData || []) {
+      profileMap.set(p.id, { full_name: p.full_name, phone: p.phone })
+    }
+  }
+
+  const deliveries = rawDeliveries.map((d) => ({
+    ...d,
+    subscriptions: d.subscriptions
+      ? {
+          ...d.subscriptions,
+          profiles: profileMap.get(d.subscriptions.user_id) || {
+            full_name: d.subscriptions.address_snapshot?.contact_name ?? null,
+            phone: d.subscriptions.address_snapshot?.contact_phone ?? null,
+          },
+        }
+      : d.subscriptions,
+  }))
 
   let lunchCount = 0
   let dinnerCount = 0
@@ -340,7 +395,7 @@ export async function fetchSubscriptionAuditLogs(): Promise<AuditLogRow[]> {
   const { data, error } = await supabase
     .from('audit_logs')
     .select('*')
-    .in('entity_type', ['plan_variants', 'subscription_settings', 'kitchen_closed_dates'])
+    .in('entity_type', ['subscription_plans', 'plan_variants', 'subscription_settings', 'kitchen_closed_dates'])
     .order('created_at', { ascending: false })
     .limit(100)
 

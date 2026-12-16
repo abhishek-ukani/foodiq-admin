@@ -369,7 +369,7 @@ export function PlanVariantFormDialog({
               <Sparkles className="size-4 shrink-0 mt-0.5 text-emerald-600" />
               <div>
                 <span className="font-semibold">Complimentary Snack Included: </span>
-                All plans automatically provide a complimentary daily snack (Farsan / Fryums) with every thali.
+                All plans automatically provide a complimentary daily snack (e.g. Fryums) with every thali.
               </div>
             </div>
 

@@ -24,6 +24,9 @@ export function useSaveHolidaySettings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: HOLIDAY_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: ['system-config'] })
+      queryClient.invalidateQueries({ queryKey: ['subscription-prep-list'] })
+      queryClient.invalidateQueries({ queryKey: ['subscription-ledger'] })
+      queryClient.invalidateQueries({ queryKey: ['subscription-audit-logs'] })
       toast.success('Holiday updates saved')
     },
     onError: (error) => toast.error(error.message || 'Failed to save holiday updates'),

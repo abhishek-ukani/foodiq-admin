@@ -85,8 +85,8 @@ export function useSubscriptionSettings() {
 export function useUpdateSubscriptionSettings() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: TablesUpdate<'subscription_settings'>) =>
-      subService.updateSubscriptionSettings(input),
+    mutationFn: ({ id, input }: { id?: string; input: TablesUpdate<'subscription_settings'> }) =>
+      subService.updateSubscriptionSettings(input, id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SUB_QUERY_KEYS.settings })
       queryClient.invalidateQueries({ queryKey: SUB_QUERY_KEYS.auditLogs })
@@ -122,8 +122,11 @@ export function useConfirmSubscriptionPayment() {
   return useMutation({
     mutationFn: ({ id, notes }: { id: string; notes?: string | null }) =>
       subService.confirmSubscriptionPayment(id, notes),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] })
+      queryClient.invalidateQueries({ queryKey: ['subscription-prep-list'] })
+      queryClient.invalidateQueries({ queryKey: SUB_QUERY_KEYS.ledger(variables.id) })
+      queryClient.invalidateQueries({ queryKey: SUB_QUERY_KEYS.auditLogs })
       toast.success('Payment confirmed! Subscription is now active.')
     },
     onError: (err: any) => {
@@ -140,6 +143,31 @@ export function useTomorrowPrep(dateStr: string) {
     queryKey: SUB_QUERY_KEYS.prepList(dateStr),
     queryFn: () => subService.fetchTomorrowPrepList(dateStr),
     enabled: Boolean(dateStr),
+  })
+}
+
+export function useGenerateDailyOrders() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (targetDate?: string) => subService.triggerDailyOrderGeneration(targetDate),
+    onSuccess: (data: any, targetDate) => {
+      if (targetDate) {
+        queryClient.invalidateQueries({ queryKey: SUB_QUERY_KEYS.prepList(targetDate) })
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['subscription-prep-list'] })
+      }
+      queryClient.invalidateQueries({ queryKey: ['subscription-ledger'] })
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      const count = typeof data?.orders_created === 'number' ? data.orders_created : null
+      toast.success(
+        count !== null
+          ? `Generated ${count} subscription order${count === 1 ? '' : 's'}`
+          : 'Daily subscription orders generated',
+      )
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Failed to generate daily orders')
+    },
   })
 }
 

@@ -30,8 +30,9 @@ export function AuditLogsTab() {
 
   const getEntityLabel = (type: string) => {
     switch (type) {
+      case 'subscription_plans':
       case 'plan_variants':
-        return 'Plan Variant'
+        return 'Subscription Plan'
       case 'subscription_settings':
         return 'Global Settings'
       case 'kitchen_closed_dates':

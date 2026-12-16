@@ -35,28 +35,28 @@ export function SubscriptionsPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="flex-wrap bg-muted/60 p-1 border">
-          <TabsTrigger value="subscriptions" className="gap-1.5 text-xs">
+        <TabsList className="!h-auto w-full sm:w-fit flex-wrap justify-start bg-muted/60 p-1 border gap-1 rounded-xl">
+          <TabsTrigger value="subscriptions" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
             <CalendarCheck className="size-3.5" />
             Subscriptions
           </TabsTrigger>
-          <TabsTrigger value="prep" className="gap-1.5 text-xs">
+          <TabsTrigger value="prep" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
             <ChefHat className="size-3.5" />
             Tomorrow's Prep
           </TabsTrigger>
-          <TabsTrigger value="variants" className="gap-1.5 text-xs">
+          <TabsTrigger value="variants" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
             <Sliders className="size-3.5" />
-            Plan Variants
+            Subscription Plans
           </TabsTrigger>
-          <TabsTrigger value="settings" className="gap-1.5 text-xs">
+          <TabsTrigger value="settings" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
             <Settings2 className="size-3.5" />
             Global Settings
           </TabsTrigger>
-          <TabsTrigger value="enquiries" className="gap-1.5 text-xs">
+          <TabsTrigger value="enquiries" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
             <MessageSquare className="size-3.5" />
             Enquiries
           </TabsTrigger>
-          <TabsTrigger value="audit" className="gap-1.5 text-xs">
+          <TabsTrigger value="audit" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
             <History className="size-3.5" />
             Audit Log
           </TabsTrigger>

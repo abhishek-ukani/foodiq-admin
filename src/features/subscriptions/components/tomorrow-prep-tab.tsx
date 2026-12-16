@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChefHat, Sparkles, Utensils, Calendar, RefreshCcw, CheckCircle2 } from 'lucide-react'
+import { ChefHat, Sparkles, Utensils, Calendar, RefreshCcw, CheckCircle2, Play } from 'lucide-react'
 import dayjs from 'dayjs'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -14,13 +14,23 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { EmptyState } from '@/components/common/empty-state'
-import { useTomorrowPrep } from '../hooks/use-subscriptions'
+import { ConfirmDialog } from '@/components/common/confirm-dialog'
+import { useTomorrowPrep, useGenerateDailyOrders } from '../hooks/use-subscriptions'
 
 export function TomorrowPrepTab() {
   const tomorrowStr = dayjs().add(1, 'day').format('YYYY-MM-DD')
   const [selectedDate, setSelectedDate] = useState(tomorrowStr)
+  const [confirmGenerateOpen, setConfirmGenerateOpen] = useState(false)
 
   const { data: prep, isLoading, refetch } = useTomorrowPrep(selectedDate)
+  const generateOrdersMutation = useGenerateDailyOrders()
+
+  const pendingOrderCount = (prep?.deliveries || []).filter((d: any) => !d.order_id).length
+
+  const handleGenerateOrders = async () => {
+    await generateOrdersMutation.mutateAsync(selectedDate)
+    setConfirmGenerateOpen(false)
+  }
 
   return (
     <div className="space-y-6">
@@ -31,22 +41,33 @@ export function TomorrowPrepTab() {
             Aggregated subscription meal preparation counts and complimentary sweets for any target date.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Input
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="w-40 text-xs"
+            className="w-full sm:w-40 min-h-[44px] text-xs"
           />
           <Button
             variant="outline"
             size="sm"
             onClick={() => refetch()}
             disabled={isLoading}
-            className="gap-1.5 text-xs shrink-0"
+            className="gap-1.5 text-xs shrink-0 min-h-[44px] flex-1 sm:flex-initial"
           >
             <RefreshCcw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             Refresh
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => setConfirmGenerateOpen(true)}
+            disabled={isLoading || generateOrdersMutation.isPending || pendingOrderCount === 0}
+            className="gap-1.5 text-xs shrink-0 min-h-[44px] flex-1 sm:flex-initial"
+          >
+            <Play className="size-3.5" />
+            {generateOrdersMutation.isPending
+              ? 'Generating...'
+              : `Generate Orders${pendingOrderCount > 0 ? ` (${pendingOrderCount})` : ''}`}
           </Button>
         </div>
       </div>
@@ -177,79 +198,142 @@ export function TomorrowPrepTab() {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Subscription #</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Meal Choice</TableHead>
-                    <TableHead>Slot</TableHead>
-                    <TableHead>Address</TableHead>
-                    <TableHead>Sweet Reward</TableHead>
-                    <TableHead className="text-right">Order Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {prep.deliveries.map((d: any) => (
-                    <TableRow key={d.id} className="text-xs">
-                      <TableCell className="font-mono font-semibold">
-                        {d.subscriptions?.subscription_number}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-semibold text-foreground">
+            <>
+              {/* Mobile Card View */}
+              <div className="md:hidden divide-y">
+                {prep.deliveries.map((d: any) => (
+                  <div key={d.id} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-semibold text-foreground">
+                          {d.subscriptions?.subscription_number}
+                        </span>
+                        <p className="font-semibold text-sm text-foreground mt-0.5">
                           {d.subscriptions?.profiles?.full_name || 'Subscriber'}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
                           {d.subscriptions?.profiles?.phone || '—'}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className="text-xs font-semibold bg-primary/5 text-primary border-primary/20"
-                        >
-                          {d.meal_thalis?.name ||
-                            d.subscriptions?.meal_thalis?.name ||
-                            d.subscriptions?.thali_snapshot?.name ||
-                            'Regular Thali'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="capitalize font-semibold text-xs">
-                          {d.meal_slot}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground max-w-xs truncate">
-                        {d.subscriptions?.addresses?.address_line1},{' '}
-                        {d.subscriptions?.addresses?.city}
-                      </TableCell>
-                      <TableCell>
-                        {d.includes_sweet ? (
-                          <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            <Sparkles className="size-3 text-amber-500" /> Yes 🍬
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground/60">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {d.order_id ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                            <CheckCircle2 className="size-3.5" /> Order Placed
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground text-[11px]">Ready to cook</span>
-                        )}
-                      </TableCell>
+                        </p>
+                      </div>
+                      {d.order_id ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold shrink-0">
+                          <CheckCircle2 className="size-3.5" /> Order Placed
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground text-[11px] shrink-0">Ready to cook</span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        variant="outline"
+                        className="text-xs font-semibold bg-primary/5 text-primary border-primary/20"
+                      >
+                        {d.meal_thalis?.name ||
+                          d.subscriptions?.meal_thalis?.name ||
+                          d.subscriptions?.thali_snapshot?.name ||
+                          'Regular Thali'}
+                      </Badge>
+                      <Badge variant="outline" className="capitalize font-semibold text-xs">
+                        {d.meal_slot}
+                      </Badge>
+                      {d.includes_sweet && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                          <Sparkles className="size-3 text-amber-500" /> Sweet 🍬
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-muted-foreground">
+                      {d.subscriptions?.addresses?.address_line1}, {d.subscriptions?.addresses?.city}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Subscription #</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Meal Choice</TableHead>
+                      <TableHead>Slot</TableHead>
+                      <TableHead>Address</TableHead>
+                      <TableHead>Sweet Reward</TableHead>
+                      <TableHead className="text-right">Order Status</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {prep.deliveries.map((d: any) => (
+                      <TableRow key={d.id} className="text-xs">
+                        <TableCell className="font-mono font-semibold">
+                          {d.subscriptions?.subscription_number}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-semibold text-foreground">
+                            {d.subscriptions?.profiles?.full_name || 'Subscriber'}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {d.subscriptions?.profiles?.phone || '—'}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className="text-xs font-semibold bg-primary/5 text-primary border-primary/20"
+                          >
+                            {d.meal_thalis?.name ||
+                              d.subscriptions?.meal_thalis?.name ||
+                              d.subscriptions?.thali_snapshot?.name ||
+                              'Regular Thali'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize font-semibold text-xs">
+                            {d.meal_slot}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground max-w-xs truncate">
+                          {d.subscriptions?.addresses?.address_line1},{' '}
+                          {d.subscriptions?.addresses?.city}
+                        </TableCell>
+                        <TableCell>
+                          {d.includes_sweet ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                              <Sparkles className="size-3 text-amber-500" /> Yes 🍬
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/60">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {d.order_id ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                              <CheckCircle2 className="size-3.5" /> Order Placed
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-[11px]">Ready to cook</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={confirmGenerateOpen}
+        onOpenChange={setConfirmGenerateOpen}
+        title={`Generate Orders for ${dayjs(selectedDate).format('MMM D, YYYY')}?`}
+        description={`This will create kitchen orders for ${pendingOrderCount} scheduled subscription ${pendingOrderCount === 1 ? 'delivery' : 'deliveries'} that do not yet have an order placed.`}
+        confirmLabel="Generate Orders"
+        onConfirm={handleGenerateOrders}
+      />
     </div>
   )
 }

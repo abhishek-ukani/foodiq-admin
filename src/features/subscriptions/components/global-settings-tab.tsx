@@ -47,17 +47,22 @@ export function GlobalSettingsTab() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const minLead = Number(formData.min_lead_days)
+    const maxLead = Number(formData.max_start_lead_days)
     await updateMutation.mutateAsync({
-      lunch_skip_cutoff_time: formData.lunch_skip_cutoff_time || '10:00:00',
-      dinner_skip_cutoff_time: formData.dinner_skip_cutoff_time || '19:00:00',
-      min_lead_days: Number(formData.min_lead_days) || 1,
-      max_start_lead_days: Number(formData.max_start_lead_days) || 30,
-      allow_undo_skip: Boolean(formData.allow_undo_skip),
-      allow_skip_on_last_day: Boolean(formData.allow_skip_on_last_day),
-      default_meal_thali_id: formData.default_meal_thali_id || null,
-      sweet_food_item_id: formData.sweet_food_item_id || null,
-      sweet_weekday_rule: formData.sweet_weekday_rule || 'first_delivery_of_week',
-      contact_whatsapp_number: formData.contact_whatsapp_number || '+91 98765 43210',
+      id: settings?.id,
+      input: {
+        lunch_skip_cutoff_time: formData.lunch_skip_cutoff_time || '10:00:00',
+        dinner_skip_cutoff_time: formData.dinner_skip_cutoff_time || '19:00:00',
+        min_lead_days: Number.isFinite(minLead) ? minLead : 1,
+        max_start_lead_days: Number.isFinite(maxLead) && maxLead > 0 ? maxLead : 30,
+        allow_undo_skip: Boolean(formData.allow_undo_skip),
+        allow_skip_on_last_day: Boolean(formData.allow_skip_on_last_day),
+        default_meal_thali_id: formData.default_meal_thali_id || null,
+        sweet_food_item_id: formData.sweet_food_item_id || null,
+        sweet_weekday_rule: formData.sweet_weekday_rule || 'first_delivery_of_week',
+        contact_whatsapp_number: formData.contact_whatsapp_number || '+91 98765 43210',
+      },
     })
   }
 
@@ -166,10 +171,12 @@ export function GlobalSettingsTab() {
                 type="number"
                 min={0}
                 max={7}
+                className="min-h-[44px]"
                 value={formData.min_lead_days ?? 1}
-                onChange={(e) =>
-                  setFormData((p) => ({ ...p, min_lead_days: parseInt(e.target.value) || 0 }))
-                }
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10)
+                  setFormData((p) => ({ ...p, min_lead_days: Number.isNaN(val) ? 0 : val }))
+                }}
                 required
               />
               <p className="text-[11px] text-muted-foreground">
@@ -317,7 +324,7 @@ export function GlobalSettingsTab() {
       </div>
 
       <div className="flex justify-end pt-2">
-        <Button type="submit" disabled={updateMutation.isPending} className="gap-2">
+        <Button type="submit" disabled={updateMutation.isPending} className="gap-2 min-h-[44px] w-full sm:w-auto">
           <Save className="size-4" />
           {updateMutation.isPending ? 'Saving Settings...' : 'Save Settings'}
         </Button>

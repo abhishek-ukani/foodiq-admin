@@ -10,7 +10,7 @@ import { usePlanVariants, useDeletePlanVariant, useUpdatePlanVariant } from '../
 import type { PlanVariantRow } from '@/types/database.types'
 
 export function PlanVariantsTab() {
-  const { data: variants, isLoading } = usePlanVariants()
+  const { data: variants, isLoading, isError, error, refetch } = usePlanVariants()
   const deleteMutation = useDeletePlanVariant()
   const updateMutation = useUpdatePlanVariant()
 
@@ -66,7 +66,17 @@ export function PlanVariantsTab() {
         </Button>
       </div>
 
-      {!variants || variants.length === 0 ? (
+      {isError ? (
+        <EmptyState
+          title="Failed to load subscription plans"
+          description={(error as any)?.message || 'An error occurred while fetching plans.'}
+          action={
+            <Button size="sm" variant="outline" onClick={() => refetch()} className="min-h-[44px]">
+              Retry
+            </Button>
+          }
+        />
+      ) : !variants || variants.length === 0 ? (
         <EmptyState
           title="No plan variants yet"
           description="Create your first subscription variant to offer customers meal plans."

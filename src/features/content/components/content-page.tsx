@@ -17,13 +17,13 @@ export function ContentPage() {
       </div>
 
       <Tabs defaultValue="banners">
-        <TabsList className="flex-wrap">
-          <TabsTrigger value="banners">Banners</TabsTrigger>
-          <TabsTrigger value="testimonials">Testimonials</TabsTrigger>
-          <TabsTrigger value="reviews">Reviews</TabsTrigger>
-          <TabsTrigger value="faqs">FAQs</TabsTrigger>
-          <TabsTrigger value="policies">Policies</TabsTrigger>
-          <TabsTrigger value="messages">Messages</TabsTrigger>
+        <TabsList className="!h-auto w-full sm:w-fit flex-wrap justify-start bg-muted/60 p-1 border gap-1 rounded-xl">
+          <TabsTrigger value="banners" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Banners</TabsTrigger>
+          <TabsTrigger value="testimonials" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Testimonials</TabsTrigger>
+          <TabsTrigger value="reviews" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Reviews</TabsTrigger>
+          <TabsTrigger value="faqs" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">FAQs</TabsTrigger>
+          <TabsTrigger value="policies" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Policies</TabsTrigger>
+          <TabsTrigger value="messages" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Messages</TabsTrigger>
         </TabsList>
 
         <TabsContent value="banners" className="mt-6">

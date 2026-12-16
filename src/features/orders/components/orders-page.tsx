@@ -272,11 +272,6 @@ export function OrdersPage() {
     return calculateKitchenProduction(productionOrders)
   }, [productionOrders])
 
-<<<<<<< HEAD
-
-
-=======
->>>>>>> 3b31373b19502e2d877d7b41a53ffa5c84409216
   const { data: allFoodItems } = useFoodItems()
 
   // Map of canonical food_items from the database table (direct 1-to-1 link)
@@ -650,7 +645,7 @@ export function OrdersPage() {
       {/* Page Title & Main Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Orders Management</h1>
+          <h1 className="font-display text-2xl font-semibold text-foreground">Orders Management</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -804,11 +799,11 @@ export function OrdersPage() {
       {/* STATUS TABS BAR WITH DYNAMIC COUNTS */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusTabValue)}>
-          <TabsList className="flex-wrap h-auto p-1 gap-1">
+          <TabsList className="!h-auto w-full sm:w-fit flex-wrap justify-start bg-muted/60 p-1 border gap-1 rounded-xl">
             {STATUS_TABS.map((tab) => {
               const count = statusCounts[tab.value] ?? 0
               return (
-                <TabsTrigger key={tab.value} value={tab.value} className="text-xs py-1.5 px-3 gap-1.5">
+                <TabsTrigger key={tab.value} value={tab.value} className="flex-none text-xs py-2 sm:py-1.5 px-3 gap-1.5 min-h-[44px] sm:min-h-[36px]">
                   <span>{tab.label}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-muted font-bold">
                     {count}
