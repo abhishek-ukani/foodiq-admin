@@ -145,7 +145,7 @@ export function StoreProductsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="font-display text-2xl font-semibold text-foreground">
               Store Products
             </h1>
             <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-300 gap-1.5 px-2.5 py-0.5 text-xs font-semibold">

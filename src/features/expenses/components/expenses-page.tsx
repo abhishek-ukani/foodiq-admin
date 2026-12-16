@@ -384,7 +384,7 @@ export function ExpensesPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-display">
+            <h1 className="font-display text-2xl font-semibold text-foreground">
               {activeTab === 'balances' && 'Member & Family Balances'}
               {activeTab === 'income' && 'Family Income Streams'}
               {activeTab === 'kitchen' && 'Kitchen Expenses'}
@@ -412,7 +412,7 @@ export function ExpensesPage() {
               {activeTab === 'combined' && 'Reference Tracking'}
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground">
             {activeTab === 'balances' &&
               `Current outstanding balance per family member and consolidated household treasury (${spenders.length} admin members).`}
             {activeTab === 'income' &&
@@ -518,24 +518,22 @@ export function ExpensesPage() {
       </div>
 
       {/* 2. Top-Level Tab Switcher: 5 Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-muted/60 border shadow-2xs">
+      <div className="inline-flex w-full sm:w-fit flex-wrap items-center gap-1 p-1 rounded-xl bg-muted/60 border">
         {/* Tab 1: Member Balances */}
         <button
           type="button"
           onClick={() => handleTabChange('balances')}
-          className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold transition-all ${
+          className={`flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-all ${
             activeTab === 'balances'
-              ? 'bg-card text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+              ? 'bg-background text-emerald-700 dark:text-emerald-300 shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Users className="size-4 shrink-0 text-emerald-600" />
-            <span className="truncate">Member Balances</span>
-          </div>
+          <Users className="size-3.5 shrink-0 text-emerald-600" />
+          <span>Member Balances</span>
           <Badge
             variant={activeTab === 'balances' ? 'default' : 'secondary'}
-            className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+            className="text-[10px] px-1.5 py-0 rounded-full shrink-0"
           >
             {spenders.length}
           </Badge>
@@ -545,19 +543,17 @@ export function ExpensesPage() {
         <button
           type="button"
           onClick={() => handleTabChange('income')}
-          className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold transition-all ${
+          className={`flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-all ${
             activeTab === 'income'
-              ? 'bg-card text-emerald-700 dark:text-emerald-300 shadow-xs ring-1 ring-emerald-500/20'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+              ? 'bg-background text-emerald-700 dark:text-emerald-300 shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <ArrowUpRight className="size-4 shrink-0 text-emerald-600" />
-            <span className="truncate">Income</span>
-          </div>
+          <ArrowUpRight className="size-3.5 shrink-0 text-emerald-600" />
+          <span>Income</span>
           <Badge
             variant={activeTab === 'income' ? 'default' : 'secondary'}
-            className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+            className="text-[10px] px-1.5 py-0 rounded-full shrink-0"
           >
             {tabStats.incomeCount}
           </Badge>
@@ -567,19 +563,17 @@ export function ExpensesPage() {
         <button
           type="button"
           onClick={() => handleTabChange('personal')}
-          className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold transition-all ${
+          className={`flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-all ${
             activeTab === 'personal'
-              ? 'bg-card text-purple-600 dark:text-purple-400 shadow-xs ring-1 ring-purple-500/20'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+              ? 'bg-background text-purple-600 dark:text-purple-400 shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <User className="size-4 shrink-0 text-purple-600" />
-            <span className="truncate">Personal Spend</span>
-          </div>
+          <User className="size-3.5 shrink-0 text-purple-600" />
+          <span>Personal Spend</span>
           <Badge
             variant={activeTab === 'personal' ? 'default' : 'secondary'}
-            className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+            className="text-[10px] px-1.5 py-0 rounded-full shrink-0"
           >
             {tabStats.personalCount}
           </Badge>
@@ -589,19 +583,17 @@ export function ExpensesPage() {
         <button
           type="button"
           onClick={() => handleTabChange('kitchen')}
-          className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold transition-all ${
+          className={`flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-all ${
             activeTab === 'kitchen'
-              ? 'bg-card text-primary shadow-xs ring-1 ring-primary/20'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+              ? 'bg-background text-primary shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <ChefHat className="size-4 shrink-0 text-primary" />
-            <span className="truncate">Kitchen Spend</span>
-          </div>
+          <ChefHat className="size-3.5 shrink-0 text-primary" />
+          <span>Kitchen Spend</span>
           <Badge
             variant={activeTab === 'kitchen' ? 'default' : 'secondary'}
-            className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+            className="text-[10px] px-1.5 py-0 rounded-full shrink-0"
           >
             {tabStats.kitchenCount}
           </Badge>
@@ -611,19 +603,17 @@ export function ExpensesPage() {
         <button
           type="button"
           onClick={() => handleTabChange('combined')}
-          className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold transition-all col-span-2 sm:col-span-1 ${
+          className={`flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition-all ${
             activeTab === 'combined'
-              ? 'bg-card text-blue-600 dark:text-blue-400 shadow-xs ring-1 ring-blue-500/20'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+              ? 'bg-background text-blue-600 dark:text-blue-400 shadow-xs'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <PieChartIcon className="size-4 shrink-0 text-blue-600" />
-            <span className="truncate">All Outflow</span>
-          </div>
+          <PieChartIcon className="size-3.5 shrink-0 text-blue-600" />
+          <span>All Outflow</span>
           <Badge
             variant={activeTab === 'combined' ? 'default' : 'secondary'}
-            className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+            className="text-[10px] px-1.5 py-0 rounded-full shrink-0"
           >
             {tabStats.totalExpenseCount}
           </Badge>

@@ -26,15 +26,15 @@ export function SettingsPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="flex-wrap">
-          <TabsTrigger value="business">Business</TabsTrigger>
-          <TabsTrigger value="orders">Orders</TabsTrigger>
-          <TabsTrigger value="payments">Payments</TabsTrigger>
-          <TabsTrigger value="delivery">Delivery</TabsTrigger>
-          <TabsTrigger value="social-seo">Social & SEO</TabsTrigger>
-          <TabsTrigger value="branding">Branding</TabsTrigger>
-          <TabsTrigger value="holidays">Holidays &amp; Closures</TabsTrigger>
-          <TabsTrigger value="maintenance">Maintenance</TabsTrigger>
+        <TabsList className="!h-auto w-full sm:w-fit flex-wrap justify-start bg-muted/60 p-1 border gap-1 rounded-xl">
+          <TabsTrigger value="business" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Business</TabsTrigger>
+          <TabsTrigger value="orders" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Orders</TabsTrigger>
+          <TabsTrigger value="payments" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Payments</TabsTrigger>
+          <TabsTrigger value="delivery" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Delivery</TabsTrigger>
+          <TabsTrigger value="social-seo" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Social &amp; SEO</TabsTrigger>
+          <TabsTrigger value="branding" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Branding</TabsTrigger>
+          <TabsTrigger value="holidays" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Holidays &amp; Closures</TabsTrigger>
+          <TabsTrigger value="maintenance" className="flex-none px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">Maintenance</TabsTrigger>
         </TabsList>
 
         <TabsContent value="business" className="mt-6">

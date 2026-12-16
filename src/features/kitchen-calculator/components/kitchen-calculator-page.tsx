@@ -101,10 +101,10 @@ export function KitchenCalculatorPage() {
             <Calculator className="size-5" />
           </div>
           <div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
+            <h1 className="font-display text-2xl font-semibold text-foreground">
               Item Quantity Calculator
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Calculate required batch quantities for specific items.
             </p>
           </div>

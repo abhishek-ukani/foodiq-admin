@@ -185,13 +185,13 @@ export function ThaliCustomizationPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid max-w-md grid-cols-2">
-          <TabsTrigger value="daily-choices" className="gap-2">
-            <SlidersHorizontal className="size-4" />
+        <TabsList className="!h-auto w-full sm:w-fit flex-wrap justify-start bg-muted/60 p-1 border gap-1 rounded-xl">
+          <TabsTrigger value="daily-choices" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
+            <SlidersHorizontal className="size-3.5" />
             Daily Items
           </TabsTrigger>
-          <TabsTrigger value="templates" className="gap-2">
-            <Layers className="size-4" />
+          <TabsTrigger value="templates" className="flex-none gap-1.5 px-3 py-2 sm:py-1.5 text-xs min-h-[44px] sm:min-h-[36px]">
+            <Layers className="size-3.5" />
             Thali Rules
           </TabsTrigger>
         </TabsList>
